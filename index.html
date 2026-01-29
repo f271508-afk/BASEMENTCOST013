@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>地下室工程造價概算系統 v52.3</title>
+    <title>地下室工程造價概算系統 v51.2</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
@@ -11,15 +11,14 @@
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
-        body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap');
+        body { font-family: 'Noto Sans TC', sans-serif; }
         input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
         .animate-sync { animation: spin 2s linear infinite; }
         @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-        .method-tab-active { background-color: #4338ca; color: white; }
-        .region-tab-active { border-color: #4338ca !important; background-color: #eef2ff !important; color: #4338ca !important; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); }
-        .import-loading { pointer-events: none; opacity: 0.6; position: relative; }
-        .import-loading::after { content: "正在同步數據..."; position: absolute; top: 100%; left: 0; font-size: 10px; color: #4338ca; font-weight: bold; width: 100px; }
+        .method-tab-active { background-color: #4338ca; color: white; transform: translateY(-1px); box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); }
+        .region-tab-active { border-color: #4338ca; background-color: #eef2ff; color: #4338ca; font-weight: 900; }
+        .cost-progress { transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1); }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-900 p-4 md:p-8">
@@ -27,155 +26,168 @@
         <!-- Header -->
         <header class="flex flex-col md:flex-row md:items-start justify-between mb-8 gap-6 border-b pb-8 border-slate-200">
             <div class="space-y-3">
-                <h1 class="text-3xl font-bold text-slate-800 flex items-center gap-3">
-                    <i data-lucide="building-2" class="text-indigo-700 w-8 h-8"></i>
+                <div class="flex items-center gap-2 text-indigo-600 font-black text-xs tracking-widest uppercase">
+                    <span class="bg-indigo-600 text-white px-2 py-0.5 rounded">PRO</span> Version 51.2
+                </div>
+                <h1 class="text-3xl font-black text-slate-800 flex items-center gap-3">
+                    <i data-lucide="layout-dashboard" class="text-indigo-700 w-8 h-8"></i>
                     地下室工程造價概算系統
                 </h1>
                 <div class="flex flex-wrap gap-2">
-                    <div class="flex items-center gap-2 bg-white px-3 py-1 rounded-full border border-slate-200 text-[10px] font-black text-slate-500 shadow-sm">
-                        <i data-lucide="user" class="text-indigo-500 w-3 h-3"></i> UID: <span id="uid-display">驗證中...</span>
+                    <div class="flex items-center gap-2 bg-white px-3 py-1.5 rounded-full border border-slate-200 text-[10px] font-black text-slate-500 shadow-sm">
+                        <i data-lucide="user" class="text-indigo-500 w-3 h-3"></i> UID: <span id="uid-display" class="font-mono">OFFLINE</span>
                     </div>
-                    <div id="sync-badge" class="flex items-center gap-2 px-3 py-1 rounded-full border text-[10px] font-black shadow-sm transition-all duration-300 bg-emerald-50 border-emerald-200 text-emerald-600">
-                        <i data-lucide="save" id="sync-icon" class="w-3 h-3"></i> <span id="sync-text">雲端已連線</span>
+                    <div id="sync-badge" class="flex items-center gap-2 px-3 py-1.5 rounded-full border text-[10px] font-black shadow-sm transition-all duration-300 bg-slate-100 border-slate-200 text-slate-400">
+                        <i data-lucide="cloud-off" id="sync-icon" class="w-3 h-3"></i> <span id="sync-text">本地模式</span>
                     </div>
-                    <div class="flex items-center gap-1 ml-2" id="toolbar">
-                        <button onclick="exportToExcel()" class="flex items-center gap-2 px-3 py-1 rounded-l-full border border-slate-200 bg-white text-[10px] font-black text-slate-600 hover:bg-slate-50 shadow-sm transition-all">
-                            <i data-lucide="file-spreadsheet" class="w-3 h-3 text-emerald-500"></i> 匯出 Excel
+                    
+                    <div class="flex items-center gap-1 ml-2">
+                        <button onclick="exportToExcel()" class="flex items-center gap-2 px-3 py-1.5 rounded-l-full border border-slate-200 bg-white text-[10px] font-black text-slate-600 hover:bg-slate-50 shadow-sm transition-all active:scale-95">
+                            <i data-lucide="download" class="w-3 h-3 text-emerald-500"></i> 匯出數據
                         </button>
-                        <label class="flex items-center gap-2 px-3 py-1 rounded-r-full border border-l-0 border-slate-200 bg-emerald-50 text-[10px] font-black text-emerald-700 hover:bg-emerald-100 shadow-sm cursor-pointer transition-all">
-                            <i data-lucide="file-up" class="w-3 h-3 text-emerald-600"></i> <span id="import-label">匯入 Excel</span>
+                        <label class="flex items-center gap-2 px-3 py-1.5 rounded-r-full border border-l-0 border-slate-200 bg-emerald-50 text-[10px] font-black text-emerald-700 hover:bg-emerald-100 shadow-sm cursor-pointer transition-all active:scale-95">
+                            <i data-lucide="upload" class="w-3 h-3 text-emerald-600"></i> 匯入設定
                             <input type="file" id="import-excel" class="hidden" accept=".xlsx,.xls" onclick="this.value=null" onchange="importFromExcel(event)">
                         </label>
                     </div>
                 </div>
             </div>
-            <div class="text-right">
-                <p class="text-[10px] text-slate-400 font-black uppercase tracking-wider mb-1">工程總造價概算 (未稅)</p>
-                <p id="total-budget" class="text-4xl font-black text-indigo-700 leading-none tracking-tighter">NT$0</p>
-                <div class="mt-2 bg-emerald-600 text-white px-3 py-1 rounded-lg inline-flex items-center gap-2 shadow-sm">
-                    <span class="text-[10px] font-black uppercase">平均單坪造價:</span>
-                    <span id="avg-cost" class="text-sm font-black">NT$0</span>
+            <div class="text-right bg-white p-6 rounded-3xl border border-slate-200 shadow-xl min-w-[280px]">
+                <p class="text-[10px] text-slate-400 font-black uppercase tracking-wider mb-1">工程總造價預估 (未稅)</p>
+                <p id="total-budget" class="text-4xl font-black text-indigo-700 leading-none tracking-tighter mb-3">元0</p>
+                <div class="flex items-center justify-end gap-3">
+                    <div class="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-lg flex items-center gap-2">
+                        <span class="text-[10px] font-black uppercase">平均單坪:</span>
+                        <span id="avg-cost" class="text-sm font-black">元0</span>
+                    </div>
                 </div>
             </div>
         </header>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            <!-- 左側設定 -->
+            <!-- 左側：輸入面板 -->
             <section class="lg:col-span-5 space-y-6">
-                <!-- 區域標籤 -->
+                <!-- 區域選擇器 -->
                 <div class="bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
                     <div class="bg-indigo-700 p-5 flex items-center justify-between text-white">
                         <div class="flex items-center gap-3">
-                            <i data-lucide="map-pin" class="w-5 h-5"></i>
-                            <h3 class="text-sm font-black uppercase tracking-widest">區域設定編輯</h3>
+                            <div class="bg-white/20 p-2 rounded-lg"><i data-lucide="map" class="w-5 h-5"></i></div>
+                            <h3 class="text-sm font-black uppercase tracking-widest">區域單價庫</h3>
                         </div>
-                        <div class="flex gap-2">
-                            <button onclick="clearAllRegions()" class="bg-rose-500/20 hover:bg-rose-500/40 px-3 py-1.5 rounded-lg transition-all text-[10px] font-black flex items-center gap-1">
-                                <i data-lucide="eraser" class="w-3 h-3"></i> 清空
-                            </button>
-                            <button onclick="addNewRegion()" class="bg-white/20 hover:bg-white/30 px-3 py-1.5 rounded-lg transition-all text-[10px] font-black flex items-center gap-1">
-                                <i data-lucide="plus" class="w-3 h-3"></i> 新增
-                            </button>
-                        </div>
+                        <button onclick="addNewRegion()" class="bg-white/20 hover:bg-white/30 px-3 py-1.5 rounded-lg transition-all text-[10px] font-black flex items-center gap-1">
+                            <i data-lucide="plus-circle" class="w-3 h-3"></i> 新增
+                        </button>
                     </div>
                     <div class="p-6 space-y-4">
-                        <div id="region-list" class="flex flex-wrap gap-2 min-h-[40px]"></div>
+                        <div id="region-list" class="flex flex-wrap gap-2"></div>
                         <div id="region-editor" class="mt-4 pt-4 border-t border-slate-100">
-                            <div class="flex gap-2">
-                                <input type="text" id="edit-region-name" oninput="debouncedUpdateRegionName(this.value)" class="flex-1 border rounded-lg px-3 py-2 text-xs font-bold focus:border-indigo-500 outline-none bg-slate-50 border-slate-200" placeholder="編輯區域名稱">
-                                <button onclick="deleteCurrentRegion()" class="p-2 text-rose-500 hover:bg-rose-50 rounded-lg transition-colors border border-rose-100">
-                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            <div class="flex items-center justify-between mb-2">
+                                <label class="text-[9px] font-black uppercase text-slate-400">目前編輯區域名稱</label>
+                                <button id="btn-delete-region" onclick="deleteCurrentRegion()" class="text-rose-500 hover:text-rose-700 transition-colors" title="刪除區域">
+                                    <i data-lucide="x-circle" class="w-4 h-4"></i>
                                 </button>
                             </div>
+                            <input type="text" id="edit-region-name" oninput="updateRegionName(this.value)" class="w-full border rounded-xl px-4 py-2.5 text-sm font-bold focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none bg-slate-50 border-slate-200 transition-all">
                         </div>
                     </div>
                 </div>
 
-                <!-- 規模與工法 -->
+                <!-- 規模設定 -->
                 <div class="bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
                     <div class="bg-slate-900 p-5 flex items-center gap-3 text-white">
-                        <i data-lucide="arrow-down-to-line" class="w-5 h-5"></i>
+                        <div class="bg-indigo-500 p-2 rounded-lg"><i data-lucide="compass" class="w-5 h-5"></i></div>
                         <h3 class="text-sm font-black uppercase">1. 基礎規模設定</h3>
                     </div>
                     <div class="p-6 space-y-6">
                         <div class="space-y-2">
-                            <label class="text-[9px] font-black uppercase text-slate-400">擋土工法選擇</label>
+                            <label class="text-[9px] font-black uppercase text-slate-400">擋土工法</label>
                             <div class="flex bg-slate-100 p-1 rounded-xl gap-1">
-                                <button onclick="updateState('retainingMethod', 'wall')" id="btn-method-wall" class="flex-1 py-2 text-xs font-bold rounded-lg transition-all">連續壁</button>
-                                <button onclick="updateState('retainingMethod', 'pile')" id="btn-method-pile" class="flex-1 py-2 text-xs font-bold rounded-lg transition-all">排樁</button>
+                                <button onclick="updateState('retainingMethod', 'wall')" id="btn-method-wall" class="flex-1 py-2 text-xs font-black rounded-lg transition-all">連續壁</button>
+                                <button onclick="updateState('retainingMethod', 'pile')" id="btn-method-pile" class="flex-1 py-2 text-xs font-black rounded-lg transition-all">排樁</button>
                             </div>
                         </div>
                         <div class="grid grid-cols-2 gap-5">
-                            <div class="space-y-1">
-                                <label class="text-[9px] font-black uppercase text-slate-400">地下單層面積 (坪)</label>
-                                <input type="number" step="0.1" oninput="updateState('belowUnitArea', this.value)" id="input-belowUnitArea" class="w-full border rounded-lg px-3 py-2 text-xs font-bold focus:border-indigo-500 outline-none">
-                            </div>
-                            <div class="space-y-1">
-                                <label class="text-[9px] font-black uppercase text-slate-400">地下總層數 (層)</label>
-                                <input type="number" oninput="updateState('belowFloors', this.value)" id="input-belowFloors" class="w-full border rounded-lg px-3 py-2 text-xs font-bold focus:border-indigo-500 outline-none">
-                            </div>
+                            <div class="input-group" data-label="地下單層面積" data-unit="坪" data-key="belowUnitArea"></div>
+                            <div class="input-group" data-label="地下總層數" data-unit="層" data-key="belowFloors"></div>
                         </div>
-                        <div class="pt-2 border-t border-slate-100">
-                            <label class="text-[9px] font-black uppercase text-slate-400">建築週長 (m) (輸入0為自動推估)</label>
-                            <div class="flex items-center gap-2">
-                                <input type="number" oninput="updateState('belowPerimeter', this.value)" id="input-belowPerimeter" class="flex-1 border rounded-lg px-3 py-2 text-xs font-bold focus:border-indigo-500 outline-none text-emerald-600">
-                                <button onclick="resetKey('belowPerimeter')" class="p-2 text-slate-300 hover:text-indigo-600"><i data-lucide="rotate-ccw" class="w-4 h-4"></i></button>
-                            </div>
+                        <div class="pt-2 border-t border-slate-100 relative">
+                            <div class="input-group" data-label="地下建築週長 (估計值可修改)" data-unit="m" data-key="belowPerimeter" data-color="text-emerald-600"></div>
+                            <button onclick="resetKey('belowPerimeter')" class="absolute right-12 top-10 text-slate-300 hover:text-indigo-600 transition-colors"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i></button>
                         </div>
                     </div>
                 </div>
 
-                <!-- 區域參數 -->
+                <!-- 區域工法參數 -->
                 <div class="bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
                     <div class="bg-indigo-600 p-5 flex items-center gap-3 text-white">
-                        <i data-lucide="scaling" class="w-5 h-5"></i>
-                        <h3 class="text-sm font-black uppercase">2. 區域工法係數</h3>
+                        <div class="bg-white/20 p-2 rounded-lg"><i data-lucide="settings-2" class="w-5 h-5"></i></div>
+                        <h3 class="text-sm font-black uppercase">2. 工法參數校對</h3>
                     </div>
-                    <div class="p-6 space-y-6" id="region-param-container"></div>
+                    <div class="p-6 space-y-6">
+                        <div id="method-wall-params" class="space-y-4">
+                            <div class="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl">
+                                <div class="input-group-region" data-label="壁深度比 (D/H)" data-unit="倍" data-key="depthRatio"></div>
+                                <div class="input-group-region" data-label="壁厚係數 (H/x)" data-unit="係數" data-key="thicknessRatio"></div>
+                            </div>
+                        </div>
+                        <div id="method-pile-params" class="space-y-4 hidden">
+                            <div class="bg-slate-50 p-4 rounded-2xl">
+                                <div class="input-group-region" data-label="排樁中心間距" data-unit="m" data-key="pileSpacing"></div>
+                            </div>
+                        </div>
+                        <div class="space-y-4 pt-4 border-t border-slate-100">
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="input-group-region" data-label="支撐層間距" data-unit="m/層" data-key="supportSpan"></div>
+                                <div class="input-group-region" data-label="大底厚度" data-unit="m" data-key="raftFoundationCustom"></div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="input-group-region" data-label="B1 層高" data-unit="m" data-key="b1HeightCustom"></div>
+                                <div class="input-group-region" data-label="標準層高" data-unit="m" data-key="typicalHeightCustom"></div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </section>
 
-            <!-- 右側報表 -->
+            <!-- 右側：報表面板 -->
             <section class="lg:col-span-7 space-y-6">
-                <!-- 數據摘要 -->
+                <!-- 數據卡片 -->
                 <div class="grid grid-cols-2 md:grid-cols-4 gap-4" id="physics-cards"></div>
 
-                <!-- 預算列表 -->
+                <!-- 主報表 -->
                 <div class="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
                     <table class="w-full text-left">
                         <thead class="bg-slate-50 text-[10px] font-black text-slate-400 uppercase border-b border-slate-100">
                             <tr>
-                                <th class="px-8 py-4">概算項目</th>
-                                <th class="px-8 py-4 text-right">推估分析</th>
-                                <th class="px-8 py-4 text-right">概算金額</th>
+                                <th class="px-8 py-4">預算大項</th>
+                                <th class="px-8 py-4 text-right">數量/占比</th>
+                                <th class="px-8 py-4 text-right">預算金額</th>
                             </tr>
                         </thead>
-                        <tbody id="budget-body" class="divide-y divide-slate-100"></tbody>
-                        <tfoot class="bg-slate-900 text-white font-black">
-                            <tr>
-                                <td class="px-8 py-6">總概算造價 (未稅)</td>
-                                <td colspan="2" id="footer-total" class="px-8 py-6 text-right text-3xl tabular-nums text-indigo-300">NT$0</td>
-                            </tr>
-                        </tfoot>
+                        <tbody id="budget-body" class="divide-y divide-slate-100 font-medium text-slate-700"></tbody>
                     </table>
                 </div>
 
-                <!-- 詳細單價設定區 -->
-                <div class="bg-indigo-50 border border-indigo-100 p-6 rounded-3xl space-y-6">
+                <!-- 詳細參數編修區 -->
+                <div class="bg-indigo-900 text-white p-8 rounded-[40px] space-y-8 shadow-2xl">
                     <div class="flex items-center justify-between">
-                        <p class="text-xs font-black uppercase text-indigo-700 flex items-center gap-2">
-                            <i data-lucide="sliders" class="w-4 h-4"></i> 單價設定 (<span id="current-region-label">載入中</span>)
-                        </p>
-                    </div>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-                        <div class="space-y-4">
-                            <h4 class="text-[10px] font-black text-slate-400 uppercase border-b pb-2">單位單價設定 (NT$)</h4>
-                            <div id="retaining-rates-editor" class="space-y-2 p-3 bg-white/50 rounded-xl border border-indigo-100"></div>
-                            <div id="general-rates-editor" class="grid grid-cols-1 gap-3"></div>
+                        <div class="space-y-1">
+                            <h4 class="text-xl font-black flex items-center gap-2">
+                                <i data-lucide="database" class="text-indigo-400"></i>
+                                單價與結構單位用量設定
+                            </h4>
+                            <p class="text-[10px] text-indigo-300 font-bold uppercase tracking-widest">目前作用區域：<span id="current-region-label" class="bg-indigo-700 px-2 py-0.5 rounded text-white ml-1">載入中</span></p>
                         </div>
-                        <div class="space-y-4">
-                            <h4 class="text-[10px] font-black text-slate-400 uppercase border-b pb-2">結構細部用量 (每 m²)</h4>
-                            <div id="ratios-editor" class="grid grid-cols-1 gap-3"></div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-12">
+                        <div class="space-y-5">
+                            <h5 class="text-[10px] font-black text-indigo-300 uppercase tracking-widest border-b border-indigo-800 pb-2">單位單價 (元)</h5>
+                            <div id="rates-editor" class="grid grid-cols-1 gap-4"></div>
+                        </div>
+                        <div class="space-y-5">
+                            <h5 class="text-[10px] font-black text-indigo-300 uppercase tracking-widest border-b border-indigo-800 pb-2">結構單位用量 (每 m²)</h5>
+                            <div id="ratios-editor" class="grid grid-cols-1 gap-4"></div>
                         </div>
                     </div>
                 </div>
@@ -186,7 +198,6 @@
     <script>
         const PING_TO_M2 = 3.3058;
         const DEFAULT_PARAMS = {
-            order: 0,
             rateWall60: 18500, rateWall70: 20500, rateWall80: 22500, rateWall90: 25000, rateWall100: 27500,
             ratePileUnit: 45000, rateEarthworkM3: 550, rateSupportM2: 850, 
             rateBasementMEP: 14000, rateBasementFinish: 6000, 
@@ -198,205 +209,172 @@
             supportSpan: 3.5, b1HeightCustom: 4.2, typicalHeightCustom: 3.2, raftFoundationCustom: 2.5
         };
 
+        const INITIAL_REGIONS = [
+            { id: 'north', name: '雙北地區', ...DEFAULT_PARAMS },
+            { id: 'taoyuan', name: '桃園地區', ...DEFAULT_PARAMS, rateEarthworkM3: 500 },
+            { id: 'central', name: '台中地區', ...DEFAULT_PARAMS, rateEarthworkM3: 450, rateRC_M3: 2800 },
+            { id: 'south', name: '台南高雄', ...DEFAULT_PARAMS, rateEarthworkM3: 400, rateRC_M3: 2750 }
+        ];
+
         const KEY_LABELS = {
-            rateEarthworkM3: '土方清運 ($/m³)', rateSupportM2: '安全支撐 ($/m²)',
-            rateBasementMEP: '機電預估 ($/坪)', rateBasementFinish: '裝修預估 ($/坪)',
-            rateRC_M3: 'RC 混凝土 ($/m³)', rateForm_M2: '模板工資 ($/m²)',
-            rateRebar_KG: '鋼筋加工 ($/kg)', ratePileUnit: '排樁單支報價 ($)',
-            rateWall60: '連續壁60cm ($/m²)', rateWall70: '連續壁70cm ($/m²)',
-            rateWall80: '連續壁80cm ($/m²)', rateWall90: '連續壁90cm ($/m²)',
-            rateWall100: '連續壁100cm ($/m²)',
-            ratioRaftRC: '大底混凝土 (m³/m²)', ratioRaftForm: '大底模板 (m²/m²)', ratioRaftRebar: '大底鋼筋 (kg/m²)',
-            ratioB1RC: 'B1 混凝土 (m³/m²)', ratioB1Form: 'B1 模板 (m²/m²)', ratioB1Rebar: 'B1 鋼筋 (kg/m²)',
-            ratioTypicalRC: '標層混凝土 (m³/m²)', ratioTypicalForm: '標層模板 (m²/m²)', ratioTypicalRebar: '標層鋼筋 (kg/m²)',
-            depthRatio: '壁深度比 (D/H)', thicknessRatio: '壁厚係數 (H/x)', pileSpacing: '排樁中心間距 (m)',
-            supportSpan: '支撐層間距 (m/層)', b1HeightCustom: 'B1層高 (m)', typicalHeightCustom: '標準層高 (m)', raftFoundationCustom: '大底厚度 (m)'
+            rateEarthworkM3: '土方清運費 (元/m³)', rateSupportM2: '安全支撐費 (元/m²)',
+            rateBasementMEP: '機電工程估 (元/坪)', rateBasementFinish: '裝修工程估 (元/坪)',
+            rateRC_M3: 'RC 混凝土 (元/m³)', rateForm_M2: '模板工資 (元/m²)',
+            rateRebar_KG: '鋼筋加工 (元/kg)', ratePileUnit: '排樁單支報價 (元)',
+            rateWall60: '連續壁60cm (元/m²)', rateWall70: '連續壁70cm (元/m²)',
+            rateWall80: '連續壁80cm (元/m²)', rateWall90: '連續壁90cm (元/m²)',
+            rateWall100: '連續壁100cm (元/m²)',
+            ratioRaftRC: '大底-混凝土 (m³/m²)', ratioRaftForm: '大底-模板 (m²/m²)', ratioRaftRebar: '大底-鋼筋 (kg/m²)',
+            ratioB1RC: 'B1-混凝土 (m³/m²)', ratioB1Form: 'B1-模板 (m²/m²)', ratioB1Rebar: 'B1-鋼筋 (kg/m²)',
+            ratioTypicalRC: '標層-混凝土 (m³/m²)', ratioTypicalForm: '標層-模板 (m²/m²)', ratioTypicalRebar: '標層-鋼筋 (kg/m²)'
         };
 
-        let state = { retainingMethod: 'wall', belowUnitArea: 120, belowFloors: 3, belowPerimeter: 0, activeRegionId: 'north' };
-        let regions = [];
+        let state = {
+            retainingMethod: 'wall',
+            belowUnitArea: 150,
+            belowFloors: 3,
+            belowPerimeter: 0,
+            activeRegionId: 'north'
+        };
+
+        let regions = [...INITIAL_REGIONS];
         let db, auth, appId;
-        let updateTimeout;
-        let isImporting = false;
-        let unsubRegions, unsubSettings;
-
-        const currencyFormatter = new Intl.NumberFormat('zh-TW', { style: 'currency', currency: 'TWD', maximumFractionDigits: 0 });
-
-        async function init() {
-            lucide.createIcons();
-            await initFirebase();
-        }
 
         async function initFirebase() {
             try {
-                const config = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
-                appId = typeof __app_id !== 'undefined' ? __app_id : 'basement-v52-2';
-
-                if (!config) { 
-                    regions = [{ id: 'north', name: '雙北區', order: 0, ...DEFAULT_PARAMS }];
-                    render();
-                    return; 
-                }
-                
+                const configStr = typeof __firebase_config !== 'undefined' ? __firebase_config : null;
+                if (!configStr) { render(); return; }
+                const config = JSON.parse(configStr);
                 firebase.initializeApp(config);
                 auth = firebase.auth();
                 db = firebase.firestore();
+                appId = typeof __app_id !== 'undefined' ? __app_id : 'basement-v51';
 
-                const initAuth = async () => {
-                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                        return await auth.signInWithCustomToken(__initial_auth_token).catch(() => auth.signInAnonymously());
-                    } else {
-                        return await auth.signInAnonymously();
-                    }
-                };
-                
-                await initAuth();
+                const token = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+                if (token) {
+                    await auth.signInWithCustomToken(token);
+                } else {
+                    await auth.signInAnonymously();
+                }
 
                 auth.onAuthStateChanged(user => {
                     if (user) {
-                        document.getElementById('uid-display').innerText = user.uid;
-                        setupListeners(user.uid);
+                        document.getElementById('uid-display').innerText = user.uid.substring(0, 8) + '...';
+                        listenToData(user.uid, appId);
                     }
                 });
-            } catch (err) { console.error("Firebase Init Error:", err); }
+            } catch (err) { 
+                console.warn("Firebase Init Offline Mode", err);
+                render(); 
+            }
         }
 
-        function setupListeners(uid) {
-            if (unsubSettings) unsubSettings();
-            if (unsubRegions) unsubRegions();
+        function listenToData(uid, appId) {
+            db.doc(`artifacts/${appId}/users/${uid}/settings/current`).onSnapshot(doc => {
+                if (doc.exists) { state = { ...state, ...doc.data() }; render(); }
+            }, () => {});
 
-            // 監聽全局設定 (RULE 1: artifacts/{appId}/users/{uid}/settings/current)
-            unsubSettings = db.doc(`artifacts/${appId}/users/${uid}/settings/current`).onSnapshot(doc => {
-                if (doc.exists && !isImporting) { 
-                    const newData = doc.data();
-                    const changed = newData.activeRegionId !== state.activeRegionId;
-                    state = { ...state, ...newData }; 
-                    syncInputs(); 
-                    if (changed) render();
+            db.collection(`artifacts/${appId}/users/${uid}/regions`).onSnapshot(snap => {
+                if (!snap.empty) {
+                    regions = snap.docs.map(d => ({ id: d.id, ...DEFAULT_PARAMS, ...d.data() }));
+                    render();
+                } else {
+                    const batch = db.batch();
+                    INITIAL_REGIONS.forEach(r => batch.set(db.doc(`artifacts/${appId}/users/${uid}/regions/${r.id}`), r));
+                    batch.commit();
                 }
-            }, err => console.error("Settings listener error:", err));
-
-            // 監聽區域列表 (RULE 1: artifacts/${appId}/users/${uid}/regions)
-            unsubRegions = db.collection(`artifacts/${appId}/users/${uid}/regions`).onSnapshot(snap => {
-                if (isImporting) return;
-                
-                const fetched = snap.docs.map(d => ({ id: d.id, ...DEFAULT_PARAMS, ...d.data() })).sort((a,b) => a.order - b.order);
-                regions = fetched;
-                
-                if (regions.length > 0) {
-                    const exists = regions.find(r => r.id === state.activeRegionId);
-                    if (!exists) {
-                        state.activeRegionId = regions[0].id;
-                        saveData();
-                    }
-                } else if (!isImporting) {
-                    // 初始化預設資料
-                    const initialId = 'north';
-                    db.doc(`artifacts/${appId}/users/${uid}/regions/${initialId}`).set({ id: initialId, name: '雙北區', order: 0, ...DEFAULT_PARAMS });
-                }
-                render();
-            }, err => console.error("Regions listener error:", err));
-        }
-
-        function syncInputs() {
-            ['belowUnitArea', 'belowFloors', 'belowPerimeter'].forEach(key => {
-                const el = document.getElementById(`input-${key}`);
-                if (el && document.activeElement !== el) el.value = state[key];
-            });
+            }, () => {});
         }
 
         async function saveData() {
-            if (!auth?.currentUser || isImporting) return;
+            if (!auth || !auth.currentUser) return;
             setSyncStatus(true);
-            try {
-                const uid = auth.currentUser.uid;
-                await db.doc(`artifacts/${appId}/users/${uid}/settings/current`).set(state, { merge: true });
-            } catch (e) { console.error("Save Error:", e); }
-            setTimeout(() => setSyncStatus(false), 500);
+            try { 
+                await db.doc(`artifacts/${appId}/users/${auth.currentUser.uid}/settings/current`).set(state); 
+            } catch (e) {}
+            setTimeout(() => setSyncStatus(false), 800);
         }
 
         function setSyncStatus(isSyncing) {
+            const badge = document.getElementById('sync-badge');
             const icon = document.getElementById('sync-icon');
-            if (isSyncing) icon.classList.add('animate-sync');
-            else icon.classList.remove('animate-sync');
-        }
-
-        function switchRegion(id) {
-            if (state.activeRegionId === id || isImporting) return;
-            state.activeRegionId = id;
-            render(); 
-            saveData();
+            const text = document.getElementById('sync-text');
+            if (isSyncing) {
+                badge.className = "flex items-center gap-2 px-3 py-1.5 rounded-full border text-[10px] font-black shadow-sm transition-all duration-300 bg-amber-50 border-amber-200 text-amber-600";
+                icon.setAttribute('data-lucide', 'refresh-cw');
+                icon.className = "w-3 h-3 animate-sync";
+                text.innerText = "同步中...";
+            } else {
+                badge.className = "flex items-center gap-2 px-3 py-1.5 rounded-full border text-[10px] font-black shadow-sm transition-all duration-300 bg-emerald-50 border-emerald-200 text-emerald-600";
+                icon.setAttribute('data-lucide', 'cloud-check');
+                icon.className = "w-3 h-3";
+                text.innerText = "雲端已同步";
+            }
+            lucide.createIcons();
         }
 
         function updateState(key, value) {
-            state[key] = (key === 'retainingMethod') ? value : (parseFloat(value) || 0);
+            let val = (typeof value === 'string' && !['wall', 'pile'].includes(value)) ? parseFloat(value) : value;
+            if (isNaN(val) && typeof val !== 'string') val = 0;
+            state[key] = val;
             render();
             saveData();
         }
 
-        function resetKey(key) { state[key] = 0; render(); saveData(); }
+        function selectRegion(id) { state.activeRegionId = id; render(); saveData(); }
+
+        async function updateRegionName(newName) {
+            const reg = regions.find(r => r.id === state.activeRegionId);
+            if (!reg || !newName) return;
+            reg.name = newName;
+            if (db && auth.currentUser) await db.doc(`artifacts/${appId}/users/${auth.currentUser.uid}/regions/${reg.id}`).update({ name: newName });
+            render();
+        }
+
+        async function updateRegionParam(key, value) {
+            const val = parseFloat(value) || 0;
+            const reg = regions.find(r => r.id === state.activeRegionId);
+            if (!reg) return;
+            reg[key] = val;
+            if (db && auth.currentUser) await db.doc(`artifacts/${appId}/users/${auth.currentUser.uid}/regions/${reg.id}`).update({ [key]: val });
+            render();
+        }
 
         async function addNewRegion() {
-            if (!auth?.currentUser || isImporting) return;
-            const uid = auth.currentUser.uid;
             const id = 'reg_' + Date.now();
-            await db.doc(`artifacts/${appId}/users/${uid}/regions/${id}`).set({ id, name: '新區域', order: regions.length, ...DEFAULT_PARAMS });
+            const newReg = { id, name: '自定義區域', ...DEFAULT_PARAMS };
+            if (db && auth.currentUser) await db.doc(`artifacts/${appId}/users/${auth.currentUser.uid}/regions/${id}`).set(newReg);
+            else regions.push(newReg);
             state.activeRegionId = id;
-            saveData();
-        }
-
-        async function clearAllRegions() {
-            if (!auth?.currentUser || !confirm("確定要清空所有區域設定嗎？") || isImporting) return;
-            const uid = auth.currentUser.uid;
-            const snap = await db.collection(`artifacts/${appId}/users/${uid}/regions`).get();
-            const batch = db.batch();
-            snap.forEach(doc => batch.delete(doc.ref));
-            await batch.commit();
-        }
-
-        function debouncedUpdateRegionName(val) {
-            if (isImporting) return;
-            clearTimeout(updateTimeout);
-            updateTimeout = setTimeout(() => updateRegionName(val), 500);
-        }
-
-        async function updateRegionName(val) {
-            if (!auth?.currentUser || !val || isImporting) return;
-            const uid = auth.currentUser.uid;
-            await db.doc(`artifacts/${appId}/users/${uid}/regions/${state.activeRegionId}`).set({ name: val }, { merge: true });
-        }
-
-        async function updateRegionParam(key, val) {
-            if (!auth?.currentUser || isImporting) return;
-            const uid = auth.currentUser.uid;
-            await db.doc(`artifacts/${appId}/users/${uid}/regions/${state.activeRegionId}`).set({ [key]: parseFloat(val) || 0 }, { merge: true });
+            render();
         }
 
         async function deleteCurrentRegion() {
-            if (!auth?.currentUser || regions.length <= 1 || isImporting) return;
-            const uid = auth.currentUser.uid;
-            const idToDelete = state.activeRegionId;
-            const remaining = regions.filter(r => r.id !== idToDelete);
-            state.activeRegionId = remaining[0].id;
-            await db.doc(`artifacts/${appId}/users/${uid}/settings/current`).set({ activeRegionId: state.activeRegionId }, { merge: true });
-            await db.doc(`artifacts/${appId}/users/${uid}/regions/${idToDelete}`).delete();
+            if (regions.length <= 1) return;
+            const id = state.activeRegionId;
+            if (db && auth.currentUser) await db.doc(`artifacts/${appId}/users/${auth.currentUser.uid}/regions/${id}`).delete();
+            else regions = regions.filter(r => r.id !== id);
+            state.activeRegionId = regions[0].id;
+            render();
         }
 
-        function calculate() {
-            const activeReg = regions.find(r => r.id === state.activeRegionId) || (regions.length > 0 ? regions[0] : null);
-            if (!activeReg) return null;
+        function resetKey(key) { state[key] = 0; render(); saveData(); }
 
-            const areaM2 = (state.belowUnitArea || 0) * PING_TO_M2;
+        function calculate() {
+            const activeReg = regions.find(r => r.id === state.activeRegionId) || regions[0];
+            const areaM2 = state.belowUnitArea * PING_TO_M2;
             const sysPerimeter = Math.round(Math.sqrt(areaM2) * 4);
             const finalPerimeter = state.belowPerimeter > 0 ? state.belowPerimeter : sysPerimeter;
             
-            const excavationDepth = state.belowFloors > 0 ? (activeReg.b1HeightCustom || 4.2) + (Math.max(0, state.belowFloors - 1) * (activeReg.typicalHeightCustom || 3.2)) + (activeReg.raftFoundationCustom || 2.5) : 0;
-            const supportLayers = excavationDepth > 3 ? Math.max(1, Math.ceil(excavationDepth / (activeReg.supportSpan || 3.5))) : 0;
+            const excavationDepth = state.belowFloors > 0 ? 
+                activeReg.b1HeightCustom + (Math.max(0, state.belowFloors - 1) * activeReg.typicalHeightCustom) + activeReg.raftFoundationCustom : 0;
+            
+            const supportLayers = excavationDepth > 3.5 ? Math.max(1, Math.ceil((excavationDepth - 2) / activeReg.supportSpan)) : 0;
             
             let retainingCost = 0, wallThickness = 0, wallTotalArea = 0, pileCount = 0;
             if (state.retainingMethod === 'wall') {
-                wallThickness = Math.max(0.6, Math.round((excavationDepth / (activeReg.thicknessRatio || 20)) * 10) / 10);
-                wallTotalArea = finalPerimeter * (excavationDepth * (activeReg.depthRatio || 2.0));
+                wallThickness = Math.max(0.6, Math.round((excavationDepth / activeReg.thicknessRatio) * 10) / 10);
+                wallTotalArea = finalPerimeter * (excavationDepth * activeReg.depthRatio);
                 let wallRate = activeReg.rateWall60;
                 if (wallThickness >= 1.0) wallRate = activeReg.rateWall100;
                 else if (wallThickness >= 0.9) wallRate = activeReg.rateWall90;
@@ -404,225 +382,190 @@
                 else if (wallThickness >= 0.7) wallRate = activeReg.rateWall70;
                 retainingCost = wallTotalArea * wallRate;
             } else {
-                pileCount = Math.ceil(finalPerimeter / (activeReg.pileSpacing || 1.2));
-                retainingCost = pileCount * (activeReg.ratePileUnit || 45000);
+                pileCount = Math.ceil(finalPerimeter / activeReg.pileSpacing);
+                retainingCost = pileCount * activeReg.ratePileUnit;
             }
 
-            const totalExcVolume = areaM2 * excavationDepth;
-            const totalBelowBuildArea = (state.belowUnitArea || 0) * state.belowFloors;
+            const totalExcVolume = areaM2 * (excavationDepth + 0.5); // 加計工作面與超挖
+            const totalBelowBuildArea = state.belowUnitArea * state.belowFloors;
+            
             let subRC = 0, subForm = 0, subRebar = 0;
             if (state.belowFloors > 0) {
-                subRC += areaM2 * ((activeReg.ratioRaftRC || 0) + (activeReg.ratioB1RC || 0));
-                subForm += areaM2 * ((activeReg.ratioRaftForm || 0) + (activeReg.ratioB1Form || 0));
-                subRebar += areaM2 * ((activeReg.ratioRaftRebar || 0) + (activeReg.ratioB1Rebar || 0));
+                subRC += areaM2 * (activeReg.ratioRaftRC + activeReg.ratioB1RC);
+                subForm += areaM2 * (activeReg.ratioRaftForm + activeReg.ratioB1Form);
+                subRebar += areaM2 * (activeReg.ratioRaftRebar + activeReg.ratioB1Rebar);
                 if (state.belowFloors > 1) {
                     const typ = state.belowFloors - 1;
-                    subRC += (areaM2 * typ) * (activeReg.ratioTypicalRC || 0);
-                    subForm += (areaM2 * typ) * (activeReg.ratioTypicalForm || 0);
-                    subRebar += (areaM2 * typ) * (activeReg.ratioTypicalRebar || 0);
+                    subRC += (areaM2 * typ) * activeReg.ratioTypicalRC;
+                    subForm += (areaM2 * typ) * activeReg.ratioTypicalForm;
+                    subRebar += (areaM2 * typ) * activeReg.ratioTypicalRebar;
                 }
             }
 
-            const results = {
-                retaining: { label: '擋土工程', desc: state.retainingMethod === 'wall' ? `壁厚 ${wallThickness}m` : `${pileCount} 支樁`, val: retainingCost },
-                earthwork: { label: '土方清運', desc: `${Math.round(totalExcVolume)} m³`, val: totalExcVolume * (activeReg.rateEarthworkM3 || 0) },
-                support: { label: '安全支撐', desc: `${supportLayers} 層`, val: areaM2 * supportLayers * (activeReg.rateSupportM2 || 0) },
-                structure: { label: '結構工程', desc: `RC ${Math.round(subRC)} m³`, val: (subRC * (activeReg.rateRC_M3 || 0)) + (subForm * (activeReg.rateForm_M2 || 0)) + (subRebar * (activeReg.rateRebar_KG || 0)) },
-                mep: { label: '機電預估', desc: `${totalBelowBuildArea} 坪`, val: totalBelowBuildArea * (activeReg.rateBasementMEP || 0) },
-                finish: { label: '粗裝修預估', desc: `${totalBelowBuildArea} 坪`, val: totalBelowBuildArea * (activeReg.rateBasementFinish || 0) }
-            };
+            const results = [
+                { id: 'retaining', l: state.retainingMethod === 'wall' ? "連續壁工程" : "排樁擋土工程", v: retainingCost, color: 'bg-indigo-500' },
+                { id: 'structure', l: "主體結構工程", v: (subRC * activeReg.rateRC_M3) + (subForm * activeReg.rateForm_M2) + (subRebar * activeReg.rateRebar_KG), color: 'bg-emerald-500' },
+                { id: 'earthwork', l: "土方開挖清運", v: totalExcVolume * activeReg.rateEarthworkM3, color: 'bg-amber-500' },
+                { id: 'support', l: "安全支撐工程", v: areaM2 * supportLayers * activeReg.rateSupportM2, color: 'bg-rose-500' },
+                { id: 'mep', l: "地下室機電工程", v: totalBelowBuildArea * activeReg.rateBasementMEP, color: 'bg-blue-500' },
+                { id: 'finish', l: "地下室裝修工程", v: totalBelowBuildArea * activeReg.rateBasementFinish, color: 'bg-slate-500' }
+            ];
 
-            const total = Object.values(results).reduce((a, b) => a + b.val, 0);
-            return { physics: { '週長': `${finalPerimeter}m`, '開挖深': `${excavationDepth.toFixed(1)}m`, '土方': `${Math.round(totalExcVolume)}m³`, '結構RC': `${Math.round(subRC)}m³` }, results, total, avg: totalBelowBuildArea > 0 ? total / totalBelowBuildArea : 0, activeReg };
-        }
-
-        function render() {
-            if (regions.length === 0) return;
-            const data = calculate();
-            if (!data) return;
-            const { physics, results, total, avg, activeReg } = data;
-            const isWall = state.retainingMethod === 'wall';
-
-            document.getElementById('total-budget').innerText = currencyFormatter.format(total);
-            document.getElementById('avg-cost').innerText = currencyFormatter.format(avg) + " / 坪";
-            document.getElementById('current-region-label').innerText = activeReg.name || "未命名";
-
-            const listEl = document.getElementById('region-list');
-            listEl.innerHTML = '';
-            regions.forEach(r => {
-                const btn = document.createElement('button');
-                btn.className = `px-4 py-2 rounded-xl text-xs font-bold border transition-all ${state.activeRegionId === r.id ? 'region-tab-active border-indigo-600' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`;
-                btn.innerText = r.name || '未命名';
-                btn.onclick = () => switchRegion(r.id);
-                listEl.appendChild(btn);
-            });
-
-            const nameInput = document.getElementById('edit-region-name');
-            if (nameInput && document.activeElement !== nameInput) nameInput.value = activeReg.name || "";
-
-            document.getElementById('physics-cards').innerHTML = Object.entries(physics).map(([k, v]) => `
-                <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
-                    <p class="text-[8px] font-black text-slate-400 uppercase">${k}</p>
-                    <p class="text-base font-black text-slate-700">${v}</p>
-                </div>
-            `).join('');
-
-            document.getElementById('budget-body').innerHTML = Object.values(results).map(r => `
-                <tr>
-                    <td class="px-8 py-3 text-xs font-bold">${r.label}</td>
-                    <td class="px-8 py-3 text-right text-[10px] text-slate-400 font-bold">${r.desc}</td>
-                    <td class="px-8 py-3 text-right text-sm font-black text-slate-700">${currencyFormatter.format(r.val)}</td>
-                </tr>
-            `).join('');
-            document.getElementById('footer-total').innerText = currencyFormatter.format(total);
-
-            const paramContainer = document.getElementById('region-param-container');
-            paramContainer.innerHTML = `
-                <div class="${isWall ? '' : 'hidden'} space-y-4">
-                    <div class="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl">
-                        ${renderInput('depthRatio', activeReg.depthRatio)}
-                        ${renderInput('thicknessRatio', activeReg.thicknessRatio)}
-                    </div>
-                </div>
-                <div class="${!isWall ? '' : 'hidden'} bg-slate-50 p-4 rounded-2xl">
-                    ${renderInput('pileSpacing', activeReg.pileSpacing)}
-                </div>
-                <div class="grid grid-cols-2 gap-4 pt-4 border-t border-slate-100">
-                    ${renderInput('supportSpan', activeReg.supportSpan)}
-                    ${renderInput('raftFoundationCustom', activeReg.raftFoundationCustom)}
-                </div>
-                <div class="grid grid-cols-2 gap-4">
-                    ${renderInput('b1HeightCustom', activeReg.b1HeightCustom)}
-                    ${renderInput('typicalHeightCustom', activeReg.typicalHeightCustom)}
-                </div>
-            `;
-
-            const retainingRates = isWall ? ['rateWall60', 'rateWall70', 'rateWall80', 'rateWall90', 'rateWall100'] : ['ratePileUnit'];
-            const generalRates = ['rateEarthworkM3', 'rateSupportM2', 'rateBasementMEP', 'rateBasementFinish', 'rateRC_M3', 'rateForm_M2', 'rateRebar_KG'];
-            const ratios = ['ratioRaftRC', 'ratioRaftForm', 'ratioRaftRebar', 'ratioB1RC', 'ratioB1Form', 'ratioB1Rebar', 'ratioTypicalRC', 'ratioTypicalForm', 'ratioTypicalRebar'];
-
-            document.getElementById('retaining-rates-editor').innerHTML = `
-                <p class="text-[9px] font-black text-indigo-400 mb-2 uppercase">${isWall ? '連續壁各厚度單價' : '排樁報價'}</p>
-                <div class="grid grid-cols-1 gap-2">${retainingRates.map(k => renderRateInput(k, activeReg[k])).join('')}</div>
-            `;
-            document.getElementById('general-rates-editor').innerHTML = generalRates.map(k => renderRateInput(k, activeReg[k])).join('');
-            document.getElementById('ratios-editor').innerHTML = ratios.map(k => renderRateInput(k, activeReg[k])).join('');
-
-            document.getElementById('btn-method-wall').className = `flex-1 py-2 text-xs font-bold rounded-lg ${isWall ? 'method-tab-active shadow-md' : 'text-slate-400'}`;
-            document.getElementById('btn-method-pile').className = `flex-1 py-2 text-xs font-bold rounded-lg ${!isWall ? 'method-tab-active shadow-md' : 'text-slate-400'}`;
-            
-            lucide.createIcons();
-        }
-
-        function renderInput(k, v) {
-            return `<div class="space-y-1"><label class="text-[8px] font-black text-slate-400 uppercase">${KEY_LABELS[k]}</label><input type="number" step="0.1" value="${v}" oninput="updateRegionParam('${k}', this.value)" class="w-full bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-bold outline-none focus:border-indigo-500"></div>`;
-        }
-
-        function renderRateInput(k, v) {
-            return `<div class="flex items-center justify-between gap-3"><span class="text-[9px] font-bold text-slate-500 truncate">${KEY_LABELS[k]}</span><input type="number" step="0.01" value="${v}" oninput="updateRegionParam('${k}', this.value)" class="w-20 bg-white border border-indigo-100 rounded-md px-2 py-0.5 text-[10px] font-black text-indigo-700 outline-none focus:ring-1 ring-indigo-300"></div>`;
+            const total = results.reduce((a, b) => a + b.v, 0);
+            const fmt = new Intl.NumberFormat('zh-TW', { style: 'currency', currency: 'TWD', maximumFractionDigits: 0 });
+            return { physics: { wallTotalArea, wallThickness, wallTotalDepth: excavationDepth, totalExcVolume, totalBelowBuildArea, subRC, subForm, subRebar, supportLayers, sysPerimeter, pileCount, areaM2 }, results, total, avg: totalBelowBuildArea > 0 ? total / totalBelowBuildArea : 0, activeReg };
         }
 
         function exportToExcel() {
-            const data = regions.map(r => { 
-                const row = { '區域': r.name }; 
-                Object.keys(KEY_LABELS).forEach(k => row[KEY_LABELS[k]] = r[k]); 
-                return row; 
-            });
-            const ws = XLSX.utils.json_to_sheet(data);
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, "Costs");
-            XLSX.writeFile(wb, "BasementEstimatorConfig.xlsx");
+            try {
+                const wb = XLSX.utils.book_new();
+                const exportData = regions.map(r => {
+                    let row = { '區域名稱': r.name };
+                    Object.keys(DEFAULT_PARAMS).forEach(k => row[k] = r[k]);
+                    return row;
+                });
+                const ws = XLSX.utils.json_to_sheet(exportData);
+                XLSX.utils.book_append_sheet(wb, ws, "區域參數設定");
+                XLSX.writeFile(wb, `地下室概算系統_參數導出_${new Date().toISOString().split('T')[0]}.xlsx`);
+            } catch (err) { alert("匯出失敗：" + err.message); }
         }
 
-        async function importFromExcel(e) {
-            const file = e.target.files[0]; 
-            if (!file || !auth?.currentUser) {
-                alert("請確保已登入雲端系統");
-                return;
-            }
-            
-            isImporting = true;
-            document.getElementById('toolbar').classList.add('import-loading');
-            document.getElementById('import-label').innerText = '寫入中...';
-            setSyncStatus(true);
-
+        function importFromExcel(e) {
+            const file = e.target.files[0];
+            if (!file) return;
             const reader = new FileReader();
-            reader.onload = async (evt) => {
+            reader.onload = (evt) => {
                 try {
-                    const wb = XLSX.read(evt.target.result, { type: 'binary' });
-                    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
-                    if (rows.length === 0) throw new Error("Excel 為空或格式不符");
-
-                    const uid = auth.currentUser.uid;
-                    const revMap = {}; 
-                    Object.entries(KEY_LABELS).forEach(([k,v]) => revMap[v] = k);
-                    
-                    // 1. 嚴格 Batch 操作 (RULE 1 & 2)
-                    const regionsCollPath = `artifacts/${appId}/users/${uid}/regions`;
-                    const snap = await db.collection(regionsCollPath).get();
-                    const batch = db.batch();
-                    
-                    // 刪除現有
-                    snap.forEach(doc => batch.delete(doc.ref));
-
-                    // 處理新區域
-                    const seenNames = new Set();
-                    const newIds = [];
-                    const ts = Date.now();
-                    
-                    rows.forEach((row, i) => {
-                        const name = (row['區域'] || `區域${i+1}`).toString().trim();
-                        if (!seenNames.has(name)) {
-                            seenNames.add(name);
-                            const id = `imp_${ts}_${i}`;
-                            newIds.push(id);
-                            
-                            const regionData = { id, name, order: i, ...DEFAULT_PARAMS };
-                            Object.entries(row).forEach(([header, val]) => {
-                                const key = revMap[header];
-                                if (key) regionData[key] = parseFloat(val) || 0;
-                            });
-                            
-                            // 寫入對應 UID 路徑
-                            const ref = db.doc(`${regionsCollPath}/${id}`);
-                            batch.set(ref, regionData);
-                        }
-                    });
-
-                    if (newIds.length === 0) throw new Error("無效資料");
-                    
-                    await batch.commit();
-                    
-                    // 2. 更新設定
-                    state.activeRegionId = newIds[0];
-                    await db.doc(`artifacts/${appId}/users/${uid}/settings/current`).set({ activeRegionId: newIds[0] }, { merge: true });
-                    
-                    // 3. 延遲解除以確保監聽器緩衝
-                    setTimeout(() => {
-                        isImporting = false;
-                        document.getElementById('toolbar').classList.remove('import-loading');
-                        document.getElementById('import-label').innerText = '匯入 Excel';
-                        setSyncStatus(false);
-                        // 強制觸發一次手動讀取
-                        db.collection(regionsCollPath).get().then(s => {
-                            regions = s.docs.map(d => ({ id: d.id, ...DEFAULT_PARAMS, ...d.data() })).sort((a,b) => a.order - b.order);
-                            render();
-                        });
-                    }, 1000);
-                    
-                } catch (err) {
-                    console.error("Import Error Detail:", err);
-                    alert("匯入失敗：" + err.message);
-                    isImporting = false;
-                    document.getElementById('toolbar').classList.remove('import-loading');
-                    document.getElementById('import-label').innerText = '匯入 Excel';
-                    setSyncStatus(false);
-                }
+                    const data = new Uint8Array(evt.target.result);
+                    const wb = XLSX.read(data, { type: 'array' });
+                    const ws = wb.Sheets[wb.SheetNames[0]];
+                    const json = XLSX.utils.sheet_to_json(ws);
+                    if (json.length > 0) {
+                        const imported = json.map((row, i) => ({
+                            id: 'imp_' + Date.now() + i,
+                            name: row['區域名稱'] || '匯入區域' + i,
+                            ...DEFAULT_PARAMS,
+                            ...row
+                        }));
+                        regions = imported;
+                        state.activeRegionId = regions[0].id;
+                        render();
+                        saveData();
+                        alert("匯入成功！");
+                    }
+                } catch (err) { alert("格式不正確：" + err.message); }
             };
-            reader.readAsBinaryString(file);
+            reader.readAsArrayBuffer(file);
         }
 
-        window.onload = init;
+        function render() {
+            const { physics, results, total, avg, activeReg } = calculate();
+            const isWall = state.retainingMethod === 'wall';
+            const fmt = new Intl.NumberFormat('zh-TW', { style: 'currency', currency: 'TWD', maximumFractionDigits: 0 });
+            // 自定義格式化：將 $ 替換為 元
+            const formatCurrency = (val) => fmt.format(val).replace('$', '元');
+
+            document.getElementById('region-list').innerHTML = regions.map(r => `
+                <button onclick="selectRegion('${r.id}')" class="px-4 py-2 text-xs font-black rounded-xl border-2 transition-all ${state.activeRegionId === r.id ? 'region-tab-active shadow-md scale-105' : 'border-slate-100 text-slate-400 hover:border-slate-200'}">
+                    ${r.name}
+                </button>
+            `).join('');
+            
+            document.getElementById('current-region-label').innerText = activeReg.name;
+            document.getElementById('edit-region-name').value = activeReg.name;
+            document.getElementById('total-budget').innerText = formatCurrency(total);
+            document.getElementById('avg-cost').innerText = formatCurrency(avg);
+
+            document.getElementById('btn-method-wall').className = `flex-1 py-2 text-xs font-black rounded-lg transition-all ${isWall ? 'method-tab-active' : 'text-slate-400 hover:bg-slate-200'}`;
+            document.getElementById('btn-method-pile').className = `flex-1 py-2 text-xs font-black rounded-lg transition-all ${!isWall ? 'method-tab-active' : 'text-slate-400 hover:bg-slate-200'}`;
+            document.getElementById('method-wall-params').classList.toggle('hidden', !isWall);
+            document.getElementById('method-pile-params').classList.toggle('hidden', isWall);
+
+            document.querySelectorAll('.input-group').forEach(el => {
+                const key = el.dataset.key;
+                const label = el.dataset.label;
+                let val = state[key];
+                if (key === 'belowPerimeter' && state[key] === 0) val = physics.sysPerimeter;
+                el.innerHTML = `
+                    <label class="text-[9px] font-black uppercase mb-1.5 text-slate-400 block">${label}</label>
+                    <div class="relative">
+                        <input type="number" step="any" value="${val}" onfocus="this.select()" onchange="updateState('${key}', this.value)" class="w-full border rounded-xl pl-4 pr-10 py-2.5 text-sm font-black outline-none bg-white border-slate-200 focus:border-indigo-500 transition-all">
+                        <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-black text-slate-300">${el.dataset.unit || ""}</span>
+                    </div>
+                `;
+            });
+
+            document.querySelectorAll('.input-group-region').forEach(el => {
+                const key = el.dataset.key;
+                el.innerHTML = `
+                    <label class="text-[9px] font-black uppercase mb-1.5 text-slate-400 block">${el.dataset.label}</label>
+                    <div class="relative">
+                        <input type="number" step="any" value="${activeReg[key]}" onfocus="this.select()" onchange="updateRegionParam('${key}', this.value)" class="w-full border rounded-xl pl-4 pr-10 py-2.5 text-sm font-black outline-none bg-white border-slate-200 focus:border-indigo-500">
+                        <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-black text-slate-300">${el.dataset.unit || ""}</span>
+                    </div>
+                `;
+            });
+
+            document.getElementById('physics-cards').innerHTML = [
+                isWall ? { t: "擋土總面積", v: `${Math.round(physics.wallTotalArea)} m²`, i: "layout", h: true } : { t: "排樁總支數", v: `${physics.pileCount} 支`, i: "list", h: true },
+                { t: "開挖總深度", v: `${physics.wallTotalDepth.toFixed(2)} m`, i: "arrow-down" },
+                { t: "地下總建坪", v: `${Math.round(physics.totalBelowBuildArea)} 坪`, i: "box" },
+                { t: "預估出土量", v: `${Math.round(physics.totalExcVolume)} m³`, i: "truck" }
+            ].map(c => `
+                <div class="p-5 rounded-3xl border shadow-sm transition-all hover:shadow-md ${c.h ? 'bg-indigo-900 border-indigo-700 text-white' : 'bg-white border-slate-200 text-slate-800'}">
+                    <div class="text-[9px] font-black uppercase flex items-center gap-2 mb-3 ${c.h ? 'text-indigo-300' : 'text-slate-400'}"><i data-lucide="${c.i}" class="w-4 h-4"></i> ${c.t}</div>
+                    <div class="text-xl font-black tracking-tight">${c.v}</div>
+                </div>
+            `).join('');
+
+            document.getElementById('budget-body').innerHTML = results.map(r => {
+                const pct = total > 0 ? (r.v / total * 100).toFixed(1) : 0;
+                let detail = "";
+                if (r.id === 'retaining') detail = isWall ? `${Math.round(physics.wallTotalArea)}m² / 厚 ${Math.round(physics.wallThickness*100)}cm` : `${physics.pileCount} 支`;
+                if (r.id === 'structure') detail = `RC ${Math.round(physics.subRC)}m³ / 鋼筋 ${Math.round(physics.subRebar/1000)}t`;
+                if (r.id === 'earthwork') detail = `${Math.round(physics.totalExcVolume)} m³`;
+                if (r.id === 'support') detail = `${physics.supportLayers} 層 / ${Math.round(physics.areaM2)} m²`;
+                
+                return `
+                <tr class="group hover:bg-indigo-50/50 transition-colors">
+                    <td class="px-8 py-5">
+                        <div class="font-black text-slate-800 text-sm mb-1">${r.l}</div>
+                        <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                            <div class="cost-progress ${r.color} h-full" style="width: ${pct}%"></div>
+                        </div>
+                    </td>
+                    <td class="px-8 py-5 text-right">
+                        <span class="text-[10px] text-slate-400 font-black uppercase block">${detail}</span>
+                        <span class="text-[11px] text-indigo-500 font-black px-1.5 py-0.5 bg-indigo-50 rounded-md inline-block mt-1">${pct}%</span>
+                    </td>
+                    <td class="px-8 py-5 text-right tabular-nums font-black text-slate-700 text-base">
+                        ${formatCurrency(r.v)}
+                    </td>
+                </tr>`;
+            }).join('');
+
+            const rateFields = ['rateEarthworkM3','rateSupportM2','rateBasementMEP','rateBasementFinish','rateRC_M3','rateForm_M2','rateRebar_KG','ratePileUnit','rateWall60','rateWall70','rateWall80','rateWall90','rateWall100'];
+            document.getElementById('rates-editor').innerHTML = rateFields.map(k => `
+                <div class="flex items-center justify-between gap-4 group">
+                    <label class="text-[10px] font-black uppercase text-indigo-300 group-hover:text-white transition-colors">${KEY_LABELS[k]}</label>
+                    <input type="number" value="${activeReg[k]}" onfocus="this.select()" onchange="updateRegionParam('${k}', this.value)" 
+                        class="w-32 border-none rounded-lg px-3 py-1.5 text-xs font-black bg-indigo-800 text-white focus:bg-indigo-700 focus:ring-2 focus:ring-indigo-500 outline-none transition-all">
+                </div>
+            `).join('');
+
+            const ratioFields = ['ratioRaftRC','ratioRaftForm','ratioRaftRebar','ratioB1RC','ratioB1Form','ratioB1Rebar','ratioTypicalRC','ratioTypicalForm','ratioTypicalRebar'];
+            document.getElementById('ratios-editor').innerHTML = ratioFields.map(k => `
+                <div class="flex items-center justify-between gap-4 group">
+                    <label class="text-[10px] font-black uppercase text-indigo-300 group-hover:text-white transition-colors">${KEY_LABELS[k]}</label>
+                    <input type="number" step="0.01" value="${activeReg[k]}" onfocus="this.select()" onchange="updateRegionParam('${k}', this.value)" 
+                        class="w-32 border-none rounded-lg px-3 py-1.5 text-xs font-black bg-indigo-800 text-white focus:bg-indigo-700 focus:ring-2 focus:ring-indigo-500 outline-none transition-all">
+                </div>
+            `).join('');
+
+            lucide.createIcons();
+        }
+
+        window.onload = initFirebase;
     </script>
 </body>
 </html>
